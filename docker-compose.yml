@@ -1,5 +1,5 @@
-# Local stack: the connector API plus PostgreSQL 16 with pgvector.
-# Run: docker compose up --build   then open http://localhost:19021/docs
+# Local stack: the connector API, its React UI, and PostgreSQL 16 with pgvector.
+# Run: docker compose up --build   then open http://localhost:18021 (UI) or http://localhost:19021/docs (Swagger)
 # The demo connector pulls from the synthetic feed served by this same API at http://api:8000,
 # so the compose network is the only "private" destination; that is why private egress is on here
 # (demo only) and the approved destination list names just `api`.
@@ -28,3 +28,12 @@ services:
       postgres:
         condition: service_healthy
     ports: ["19021:8000"]
+
+  ui:
+    build: ./ui
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["18021:18021"]

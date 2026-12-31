@@ -39,8 +39,11 @@ python -m pytest -q tests/unit --cov=app --cov-report=term
 
 ```bash
 docker compose up --build
-open http://localhost:19021/docs
+open http://localhost:18021      # React UI
+open http://localhost:19021/docs # Swagger UI
 ```
+
+The stack has three services: `postgres` (pgvector image, host port 25021), `api` (host port 19021) and `ui` (host port 18021, waits for the API health check).
 
 Try the flow with curl. The gateway header is simulated with `X-Account-Id`:
 
@@ -55,6 +58,27 @@ curl -s "localhost:19021/v1/documents?connector_id=<id>" -H "$A"
 ```
 
 Compose sets `CONNECTORS_APPROVED_DESTINATIONS=api` and `CONNECTORS_ALLOW_PRIVATE_EGRESS=true`. The second setting lets the API reach its own container network. It is a demo-only setting; outside compose the default is off.
+
+## UI
+
+A React 18 + TypeScript app in `ui/` (Vite), built on the same shell as ch30. It runs on port **18021**. The dev and preview servers proxy `/v1`, `/health`, `/demo`, `/openapi.json` and `/docs` to the API. The proxy target is `API_PROXY_TARGET`: `http://localhost:19021` by default, `http://api:8000` in compose.
+
+Left menu, in order:
+
+- **Overview**: the request flow as an animated SVG diagram, status cards, and a "Run demo flow" button that runs create, test, enable, sync and read through the public API.
+- **API reference**: every operation from `/openapi.json` with method, path, summary, tags and request and response model names, plus a link to Swagger at `/docs`.
+- **Knowledge Base**: **Term glossary**, **About this Project** (purpose, PRD, implemented items, the README "Not exercised" list, acceptance criteria) and **Tools & Frameworks** (versions from `pyproject.toml`, `ui/package.json` and compose). The **Code explainer** is a tab in the same Knowledge Base section, with the code layout file by file and the request flow.
+- **Check My Understanding** (bottom of the menu): 9 multiple-choice questions with explanations, drawn from this code and README.
+
+```bash
+# with the stack running (docker compose up --build)
+open http://localhost:18021
+
+# local UI development against an API on port 19021
+cd ui && npm ci && npm run dev
+npm test          # 41 offline tests, fetch mocked, no backend
+npm run build     # typecheck and production build
+```
 
 ## Configuration
 
@@ -94,6 +118,7 @@ Swagger UI is at `/docs` and the OpenAPI document at `/openapi.json`. Every rout
 ## Tests
 
 - Unit tests: **81 passed**, 0 failed.
+- UI tests (`ui/`, `npm test`): **41 passed**, 0 failed, offline with fetch mocked. `npm run build` (typecheck and Vite build) passes.
 - Coverage of `app/` (measured with `pytest --cov=app`): **92% total**. The PostgresStore branch (`app/store.py`) and the AWS Secrets Manager adapter (`app/tools.py`) are not exercised offline, which is why they are the lowest lines.
 - The upstream is a local JSON test server (`tests/unit/fake_upstream.py`). It answers through `httpx.MockTransport`, so tests open no sockets. DNS is a fixed table, so no name is resolved.
 
@@ -153,3 +178,23 @@ Test files: `test_egress.py` (allowlist and address rules), `test_tools.py` (con
 
 - `llm.py` from the conventions layout is not included. The PRD has no model call, so there is no model adapter to put there. The sync worker in `app/agent.py` is the only "agent" logic.
 - `app/mcp_server.py` builds its container lazily from `app/main.py` when it is run standalone.
+
+## Screenshots
+
+**Compose verification (31 Dec 2026):** `docker compose up --build` started the API and PostgreSQL containers, and `GET http://localhost:19021/health/live` returned HTTP 200. Statements elsewhere in this README that say the stack was not run describe the original build pass; this check ran afterwards.
+
+![Swagger UI](docs/screenshots/swagger.png)
+
+Swagger UI (`/docs`), captured from the running docker compose stack.
+
+**UI screenshots** (captured from the compose stack at http://localhost:18021 after one demo flow run):
+
+![Overview: request flow, status cards and demo flow](docs/screenshots/overview.png)
+
+![API reference: every operation from /openapi.json](docs/screenshots/api-reference.png)
+
+![Knowledge Base: Term glossary](docs/screenshots/knowledge-glossary.png)
+
+![Knowledge Base: About this Project](docs/screenshots/knowledge-about.png)
+
+![Check My Understanding](docs/screenshots/check-my-understanding.png)
